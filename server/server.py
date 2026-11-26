@@ -102,5 +102,27 @@ def create_character():
 
     return jsonify(dict(row)), 201
 
+@app.delete("/characters/<int:character_id>")
+def delete_character(character_id):
+    with get_database_connection() as connection:
+        try:
+
+            row = connection.execute(
+            """
+            DELETE FROM characters
+            WHERE character_id = ?
+            """,
+                (character_id,),
+            ).fetchone()
+        except:
+            return jsonify({"message": "ERROR"}), 405
+
+
+
+
+
+    return jsonify({"message": "Character deleted successfully"}), 200
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
