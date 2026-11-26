@@ -43,3 +43,7 @@ def create_character(character):
 
 def update_character(character_id, character):
     return send_request("PUT", f"/characters/{character_id}", character)
+
+
+def delete_character(character_id,):
+    return send_request("DELETE", f"/characters/{character_id}")

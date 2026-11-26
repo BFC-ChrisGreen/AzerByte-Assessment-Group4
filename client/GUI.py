@@ -2,14 +2,13 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from PIL import Image, ImageTk
-import requests
-from requests import RequestException
 
 from api_client import (
     create_character,
     get_character,
     get_characters,
     update_character,
+    delete_character,
 )
 
 window = tk.Tk()
@@ -27,8 +26,6 @@ background_label.place(x=0, y=0, relwidth=1, relheight=1)
 
 Class = ["Warrior", "Rogue", "Mage", "Priest", "Ranger"]
 Realm = ["Emberfall", "Ironhollow", "Moonspire", "Stormwatch"]
-
-characters = []
 
 
 # Character Name
@@ -71,22 +68,16 @@ Level_box = tk.Spinbox(window, from_=1, to=10, width=5)
 Level_box.grid(row=3, column=1, sticky="w", padx=5, pady=3)
 
 
-# Get all characters
+# Get all characters from database
 def get_all_characters():
+
+    characters, error = get_characters()
+
+    if error:
+        messagebox.showerror("Database error", error)
+        return []
+
     return characters
-
-
-# Add character to the list
-def add_characters(Character, Class, Realm, Level):
-
-    Character_data = {
-        "name": Character,
-        "class": Class,
-        "realm": Realm,
-        "level": Level
-    }
-
-    characters.append(Character_data)
 
 
 # Refresh character list
@@ -94,22 +85,100 @@ def refresh_list():
 
     Character_list.delete(0, tk.END)
 
-    for Character in get_all_characters():
+    characters = get_all_characters()
 
-        text = f"{Character['name']} - {Character['class']} - {Character['realm']} (Level {Character['level']})"
+    for Character in characters:
+
+        text = (
+            f"{Character['character_id']}: "
+            f"{Character['name']} - "
+            f"{Character['character_class']} - "
+            f"{Character['realm']} "
+            f"(Level {Character['level']})"
+        )
 
         Character_list.insert(tk.END, text)
 
 
+# Add character to database
+def save_Characters():
+
+    Character = Character_entry.get().strip()
+    Class = Class_box.get()
+    Realm = Realm_box.get()
+
+    try:
+        Level = int(Level_box.get())
+    except ValueError:
+        messagebox.showwarning(
+            "Invalid level",
+            "Please enter a valid level."
+        )
+        return
+
+    if not Character or not Class or not Realm:
+        messagebox.showwarning(
+            "Missing information",
+            "Please complete all character details."
+        )
+        return
+
+    Character_data = {
+        "name": Character,
+        "character_class": Class,
+        "realm": Realm,
+        "level": Level
+    }
+
+    character, error = create_character(Character_data)
+
+    if error:
+        messagebox.showerror("Database error", error)
+        return
+
+    messagebox.showinfo(
+        "Success",
+        "Character created successfully."
+    )
+
+    Character_entry.delete(0, tk.END)
+
+    refresh_list()
+
+
 # Delete selected character
-def delete_character():
+def remove_character():
 
     selected = Character_list.curselection()
 
     if selected:
+
         index = selected[0]
 
-        characters.pop(index)
+        character_text = Character_list.get(index)
+        
+
+        character_id = int(character_text.split(":")[0])
+        print(character_id)
+
+        confirm = messagebox.askyesno(
+            "Delete character",
+            "Are you sure you want to delete this character?"
+        )
+
+        if not confirm:
+            return
+
+        character, error = delete_character(character_id)
+
+        if error:
+            messagebox.showerror("Database error", error)
+            return
+
+        messagebox.showinfo(
+            "Success",
+            "Character deleted successfully."
+        )
 
         refresh_list()
 
@@ -122,22 +191,13 @@ def delete_character():
 
 # Character listbox
 Character_list = tk.Listbox(window, width=55, height=10)
-Character_list.grid(row=5, column=0, columnspan=2, padx=5, pady=3)
-
-
-# Save character
-def save_Characters():
-
-    Character = Character_entry.get()
-    Class = Class_box.get()
-    Realm = Realm_box.get()
-    Level = Level_box.get()
-
-    add_characters(Character, Class, Realm, Level)
-
-    refresh_list()
-
-    Character_entry.delete(0, tk.END)
+Character_list.grid(
+    row=5,
+    column=0,
+    columnspan=2,
+    padx=5,
+    pady=3
+)
 
 
 # Add character button
@@ -147,17 +207,33 @@ add_button = tk.Button(
     command=save_Characters
 )
 
-add_button.grid(row=4, column=1, sticky="w", padx=5, pady=3)
+add_button.grid(
+    row=4,
+    column=1,
+    sticky="w",
+    padx=5,
+    pady=3
+)
 
 
 # Delete character button
 delete_button = tk.Button(
     window,
     text="Delete character",
-    command=delete_character
+    command=remove_character
 )
 
-delete_button.grid(row=6, column=0, sticky="w", padx=5, pady=3)
+delete_button.grid(
+    row=6,
+    column=0,
+    sticky="w",
+    padx=5,
+    pady=3
+)
 
+
+# Load characters from database when program starts
+refresh_list()
 
 window.mainloop()
+
